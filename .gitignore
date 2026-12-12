@@ -4,4 +4,5 @@ __pycache__/
 .env
 platform/web/node_modules/
 platform/web/dist/
+platform/web/*.tsbuildinfo
 *.log

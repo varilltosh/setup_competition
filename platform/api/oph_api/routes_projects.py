@@ -72,7 +72,9 @@ def _step_status(pid, jobs):
         j = last(kinds) if kinds else None
         st = j["status"] if j else None
         if st in (None, "done", "failed", "cancelled", "interrupted"):
-            if done_file and _exists(pid, done_file):
+            if step == "extract" and glob.glob(paths.project_dir(pid, "motions", "*.npz")):
+                st = "done" if st in (None, "done") else st      # motion extracted or uploaded
+            elif done_file and _exists(pid, done_file):
                 st = "done" if st in (None, "done") else st
             elif step == "train" and glob.glob(paths.project_dir(pid, "train", "*", "policy.onnx")):
                 st = "done"

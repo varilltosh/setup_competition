@@ -105,3 +105,32 @@ def test_resume_offset_mismatch(client):
     r = client.put(f"/api/uploads/{uid}?offset=0", content=data[:500])
     assert r.status_code == 409 and r.json()["detail"]["received"] == 500
     assert client.get(f"/api/uploads/{uid}").json()["received"] == 500
+
+
+def test_editor_routes(client):
+    from conftest import OPH
+    login(client)
+    pid = client.post("/api/projects", json={"name": "ed"}).json()["id"]
+    q = np.load(os.path.join(OPH, "motions", "dance_g1_14s.npz"))
+    b = io.BytesIO()
+    np.savez(b, qpos=q["qpos"][:80], qvel=q["qvel"][:80], fps=float(q["fps"]))
+    rel = upload(client, pid, "motion", "m.npz", b.getvalue()).json()["path"]
+    d = client.get(f"/api/projects/{pid}/editor/load", params={"motion": rel}).json()
+    assert d["frames"] == 80 and len(d["qpos"][0]) == 36 and "counts" in d["flags"]
+    f0 = d["qpos"][10]
+    r = client.post(f"/api/projects/{pid}/editor/ik", json={"qpos": f0, "targets": {"left_wrist_roll_link": [0.3, 0.3, 1.0]},
+                                                             "pinned": ["left_ankle_roll_link"]}).json()
+    assert len(r["qpos"]) == 36 and r["error_m"]["left_wrist_roll_link"] >= 0
+    s = client.post(f"/api/projects/{pid}/editor/smooth", json={"qpos": d["qpos"], "fps": d["fps"], "window": 9, "start": 5, "end": 40})
+    assert s.status_code == 200 and len(s.json()["qpos"]) == 80
+    assert client.post(f"/api/projects/{pid}/editor/smooth", json={"qpos": d["qpos"], "fps": d["fps"], "window": 9, "start": 5,
+                                                                    "end": 8}).status_code == 422
+    assert client.put(f"/api/projects/{pid}/editor/draft", json={"motion": rel, "qpos": d["qpos"]}).status_code == 200
+    assert client.get(f"/api/projects/{pid}/editor/draft").json()["motion"] == rel
+    v = client.post(f"/api/projects/{pid}/editor/validate", json={"qpos": d["qpos"], "fps": d["fps"]}).json()
+    assert "static_balance" in v and "open_loop" in v
+    sv = client.post(f"/api/projects/{pid}/editor/save", json={"qpos": s.json()["qpos"], "fps": d["fps"], "note": "t"}).json()
+    assert sv["version"] == 1 and sv["path"] == "motions/motion_corrected_v1.npz"
+    st = client.get(f"/api/projects/{pid}").json()
+    assert st["steps"]["correct"] == "done"
+    assert client.post(f"/api/projects/{pid}/editor/ik", json={"qpos": f0, "targets": {"nope": [0, 0, 1]}}).status_code == 422

@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { fileUrl, fmtBytes, fmtTime } from "../api";
+import Editor from "../editor/Editor";
 import { UploadBox } from "../components/ui";
 import type { StepProps } from "../pages/Project";
 
@@ -21,8 +23,26 @@ export function MotionTable({ pid, motions }: { pid: string; motions: any[] }) {
 }
 
 export default function CorrectStep({ pid, st, reload }: StepProps) {
+  const motions = st.motions.filter((m: any) => m.kind === "motion");
+  const [sel, setSel] = useState("");
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!sel && motions.length) {
+      const pref = motions.find((m: any) => m.path === "motions/motion_corrected.npz") || motions.find((m: any) => m.path === "motions/motion_raw.npz") || motions[0];
+      setSel(pref.path);
+    }
+  }, [st.motions]);  // eslint-disable-line
   return (
     <div className="space-y-4">
+      <div className="card flex flex-wrap items-end gap-2">
+        <label className="block flex-1"><span className="label">Motion to edit</span>
+          <select className="input" value={sel} onChange={(e) => { setSel(e.target.value); setOpen(false); }}>
+            {motions.length === 0 && <option value="">no motion yet: run step 1 or upload one below</option>}
+            {motions.map((m: any) => <option key={m.path} value={m.path}>{m.path} ({m.frames} frames)</option>)}
+          </select></label>
+        <button className="btn-primary" disabled={!sel} onClick={() => setOpen(true)}>{open ? "Editing" : "Open editor"}</button>
+      </div>
+      {open && sel && <Editor key={sel} pid={pid} motionPath={sel} onSaved={reload} />}
       <div className="card space-y-2">
         <h2 className="h2">Motion files</h2>
         <p className="muted">Corrected versions are saved as motions/motion_corrected_vN.npz (the newest is also motion_corrected.npz). Training can use any valid motion file.</p>

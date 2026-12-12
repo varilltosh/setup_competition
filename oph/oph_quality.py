@@ -2,7 +2,9 @@
 Per-frame problem flags for a reference motion (shown on the editor timeline, saved as quality.json).
 
 Flag            rule (thresholds in THRESH, all per frame)
-  foot_slide      a foot whose sole is within 2 cm of its standing height moves > 0.15 m/s horizontally
+  foot_slide      a foot whose sole is within 2 cm of its standing height moves > 0.30 m/s horizontally
+                  (0.30: raw monocular retargets skate a lot, median ~0.34 m/s on dance_g1_14s; a lower value
+                  flags nearly every frame and stops pointing at the worst segments)
   penetration     any robot geom penetrates the floor deeper than 1 cm (MuJoCo contact distance)
   joint_limit     any joint within 0.02 rad of its MJCF range limit
   jump            joint speed > 12 rad/s on any joint, or root speed > 3 m/s (frame-to-frame discontinuity)
@@ -11,7 +13,7 @@ Flag            rule (thresholds in THRESH, all per frame)
 import numpy as np
 import mujoco
 
-THRESH = dict(contact_h=0.02, slide_speed=0.15, penetration=0.01, limit_margin=0.02,
+THRESH = dict(contact_h=0.02, slide_speed=0.30, penetration=0.01, limit_margin=0.02,
               jump_joint_speed=12.0, jump_root_speed=3.0, visibility=0.5)
 FEET = ["left_ankle_roll_link", "right_ankle_roll_link"]
 LIMB_LANDMARKS = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]
