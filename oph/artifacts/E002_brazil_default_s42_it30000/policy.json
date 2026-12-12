@@ -1,0 +1,13 @@
+{
+ "type": "mjlab_onnx",
+ "task": "Unitree-G1-Tracking-No-State-Estimation",
+ "model_xml": "eval/models/mjlab_g1/scene.xml",
+ "motion": "motions/brazil_g1_gmr_clean.npz",
+ "motion_mjlab": "motions/mjlab/brazil_g1_gmr_clean.npz",
+ "clip_ctrl": false,
+ "source": {
+  "run_dir": "unitree_rl_mjlab logs/rsl_rl/g1_tracking/2026-12-01_02-09-35_E002_brazil_default_s42 (recovered; policy.onnx sha256[:16] matches eval/runs/E002*/meta.json)",
+  "ckpt": "model_30000.pt",
+  "ckpt_sha256": "c4b87e31bab8136a0b1d37dfd2c1bc89a25ca455440982ad9855add2cd8e2400"
+ }
+}

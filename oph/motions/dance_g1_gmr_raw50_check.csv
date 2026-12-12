@@ -1,0 +1,30 @@
+second,video_s,supported_frames,flight_frames,zmp_out_frac,com_out_frac,zmp_margin_min_cm,max_vel_ratio,max_vel_joint,min_limit_margin_rad,min_margin_joint,selfcol_frames,flags,risk
+0,0.0,0,50,0.0,0.0,,0.184,right_knee,0.0,right_ankle_roll,0,LIMIT FLIGHT,0.0
+1,1.0,0,50,0.0,0.0,,0.63,left_knee,0.0,right_ankle_roll,18,LIMIT SELFCOL FLIGHT,0.36
+2,2.0,0,50,0.0,0.0,,0.537,left_knee,0.0,right_ankle_roll,15,LIMIT SELFCOL FLIGHT,0.3
+3,3.0,13,37,1.0,1.0,-33.6,0.478,right_knee,0.0,right_ankle_roll,3,ZMP COM LIMIT SELFCOL FLIGHT,2.06
+4,4.0,13,37,1.0,1.0,-46.5,0.476,right_knee,0.0,right_ankle_roll,0,ZMP COM LIMIT FLIGHT,2.0
+5,5.0,22,28,1.0,1.0,-42.1,0.563,left_knee,0.0,right_ankle_roll,0,ZMP COM LIMIT FLIGHT,2.0
+6,6.0,0,50,0.0,0.0,,0.586,right_knee,0.007,right_ankle_roll,0,LIMIT FLIGHT,0.0
+7,7.0,7,43,1.0,1.0,-29.7,0.622,right_knee,0.001,right_ankle_roll,1,ZMP COM LIMIT SELFCOL FLIGHT,2.02
+8,8.0,15,35,0.933,1.0,-39.0,0.443,right_knee,0.0,right_ankle_roll,0,ZMP COM LIMIT FLIGHT,1.933
+9,9.0,0,50,0.0,0.0,,0.394,left_knee,0.0,right_ankle_roll,18,LIMIT SELFCOL FLIGHT,0.36
+10,10.0,0,50,0.0,0.0,,0.378,right_knee,0.0,right_ankle_roll,5,LIMIT SELFCOL FLIGHT,0.1
+11,11.0,0,50,0.0,0.0,,0.443,right_knee,0.0,right_ankle_roll,0,LIMIT FLIGHT,0.0
+12,12.0,0,50,0.0,0.0,,0.512,left_wrist_yaw,0.0,right_ankle_roll,0,LIMIT FLIGHT,0.0
+13,13.0,0,50,0.0,0.0,,0.299,left_elbow,0.008,right_ankle_roll,0,LIMIT FLIGHT,0.0
+14,14.0,0,50,0.0,0.0,,0.433,left_elbow,0.0,right_ankle_roll,0,LIMIT FLIGHT,0.0
+15,15.0,0,50,0.0,0.0,,0.237,right_knee,-0.0,right_ankle_roll,0,LIMIT FLIGHT,0.0
+16,16.0,0,50,0.0,0.0,,0.257,left_elbow,0.0,right_ankle_roll,0,LIMIT FLIGHT,0.0
+17,17.0,0,50,0.0,0.0,,0.5,left_knee,0.0,right_ankle_roll,3,LIMIT SELFCOL FLIGHT,0.06
+18,18.0,0,50,0.0,0.0,,0.484,left_knee,0.0,right_ankle_roll,2,LIMIT SELFCOL FLIGHT,0.04
+19,19.0,0,50,0.0,0.0,,0.391,left_ankle_pitch,0.0,right_ankle_roll,0,LIMIT FLIGHT,0.0
+20,20.0,0,50,0.0,0.0,,0.414,right_knee,0.0,right_ankle_roll,0,LIMIT FLIGHT,0.0
+21,21.0,0,50,0.0,0.0,,0.37,left_knee,0.0,left_ankle_roll,0,LIMIT FLIGHT,0.0
+22,22.0,0,50,0.0,0.0,,0.183,left_knee,0.0,right_ankle_roll,0,LIMIT FLIGHT,0.0
+23,23.0,0,50,0.0,0.0,,0.122,right_knee,0.0,right_ankle_roll,0,LIMIT FLIGHT,0.0
+24,24.0,0,50,0.0,0.0,,0.233,left_knee,0.0,right_ankle_roll,0,LIMIT FLIGHT,0.0
+25,25.0,0,50,0.0,0.0,,0.239,left_elbow,0.0,waist_pitch,0,LIMIT FLIGHT,0.0
+26,26.0,0,50,0.0,0.0,,0.232,left_elbow,0.0,right_ankle_roll,0,LIMIT FLIGHT,0.0
+27,27.0,0,50,0.0,0.0,,0.349,right_elbow,0.0,right_ankle_roll,0,LIMIT FLIGHT,0.0
+28,28.0,0,4,0.0,0.0,,0.085,right_shoulder_pitch,0.053,right_ankle_roll,0,FLIGHT,0.0

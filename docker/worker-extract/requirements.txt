@@ -1,0 +1,13 @@
+# Pipeline 1 (video -> pose -> motion). mediapipe 0.10.21 is the newest release that still ships the legacy
+# mp.solutions.pose API used by oph/video_to_pose.py (0.10.14 from oph/requirements.txt is no longer on PyPI for
+# Linux/cp311); it requires numpy<2.
+mediapipe==0.10.21
+numpy==1.26.4
+opencv-contrib-python==4.11.0.86
+mujoco==3.11.0
+scipy==1.15.3
+imageio-ffmpeg==0.8.2
+psutil==7.2.2
+redis==8.2.0
+rq==3.1.0
+boto3==1.44.23

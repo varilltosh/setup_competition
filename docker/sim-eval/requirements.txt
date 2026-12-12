@@ -1,0 +1,14 @@
+# Pipeline 4 (simulation evaluation). mujoco 3.11.0 = the version eval/models/mjlab_g1 was frozen with and the
+# E002 report was produced with. CPU onnxruntime: policy inference is a tiny MLP (GPU only helps rendering, via EGL).
+mujoco==3.11.0
+numpy==2.2.6
+scipy==1.15.3
+onnxruntime==1.22.1
+opencv-python-headless==4.11.0.86
+imageio-ffmpeg==0.8.2
+gymnasium==1.4.0
+psutil==7.2.2
+redis==8.2.0
+rq==3.1.0
+boto3==1.44.23
+pytest==8.4.1

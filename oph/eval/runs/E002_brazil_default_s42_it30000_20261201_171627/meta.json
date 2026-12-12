@@ -1,0 +1,113 @@
+{
+  "name": "E002_brazil_default_s42_it30000",
+  "policy": "artifacts/E002_brazil_default_s42_it30000",
+  "policy_sha": "ca0e93feb18aafc7",
+  "motion": "motions/brazil_g1_gmr_clean.npz",
+  "motion_sha": "6d2bf1159d70a1c4",
+  "duration_s": 19.62,
+  "git_commit": "3aaf18b",
+  "git_dirty": false,
+  "args": {
+    "policy": "artifacts/E002_brazil_default_s42_it30000",
+    "motion": null,
+    "name": "E002_brazil_default_s42_it30000",
+    "n_zero": 100,
+    "grid_reps": 5,
+    "grid_step": 1.0,
+    "conditions": "nominal,dr",
+    "workers": 14,
+    "seed": 1000,
+    "selftest": false
+  },
+  "dr_name": "dr_v1",
+  "dr": {
+    "friction": [
+      0.3,
+      1.6
+    ],
+    "mass_scale": [
+      0.9,
+      1.2
+    ],
+    "torso_com": [
+      0.025,
+      0.05,
+      0.05
+    ],
+    "kp_scale": [
+      0.85,
+      1.15
+    ],
+    "kd_scale": [
+      0.85,
+      1.15
+    ],
+    "joint_offset": 0.01,
+    "latency_steps": [
+      0,
+      2
+    ],
+    "obs_noise": {
+      "qpos": 0.01,
+      "qvel": 0.5,
+      "gravity": 0.05,
+      "lin_vel": 0.1,
+      "ang_vel": 0.2,
+      "height": 0.02
+    }
+  },
+  "fall": {
+    "anchor": "torso_link",
+    "z": 0.25,
+    "tilt": 0.8
+  },
+  "init_noise": 0.02,
+  "score_norm": {
+    "Empbpe_mm": 100.0,
+    "Empjpe_mrad": 150.0
+  },
+  "wall_s": 21.30004334449768,
+  "adapter": {
+    "type": "mjlab_onnx",
+    "policy_json": {
+      "type": "mjlab_onnx",
+      "task": "Unitree-G1-Tracking-No-State-Estimation",
+      "model_xml": "eval/models/mjlab_g1/scene.xml",
+      "motion": "motions/brazil_g1_gmr_clean.npz",
+      "motion_mjlab": "motions/mjlab/brazil_g1_gmr_clean.npz",
+      "clip_ctrl": false,
+      "source": {
+        "run_dir": "/home/skuba/rl/unitree_rl_mjlab/logs/rsl_rl/g1_tracking/2026-12-01_02-09-35_E002_brazil_default_s42",
+        "ckpt": "model_30000.pt",
+        "ckpt_sha256": "c4b87e31bab8136a0b1d37dfd2c1bc89a25ca455440982ad9855add2cd8e2400"
+      }
+    },
+    "onnx_meta": {
+      "body_names": "pelvis,left_hip_roll_link,left_knee_link,left_ankle_roll_link,right_hip_roll_link,right_knee_link,right_ankle_roll_link,torso_link,left_shoulder_roll_link,left_elbow_link,left_wrist_yaw_link,right_sho",
+      "joint_names": "left_hip_pitch_joint,left_hip_roll_joint,left_hip_yaw_joint,left_knee_joint,left_ankle_pitch_joint,left_ankle_roll_joint,right_hip_pitch_joint,right_hip_roll_joint,right_hip_yaw_joint,right_knee_joint",
+      "default_joint_pos": "-0.100,0.000,0.000,0.300,-0.200,0.000,-0.100,0.000,0.000,0.300,-0.200,0.000,0.000,0.000,0.000,0.350,0.180,0.000,0.870,0.000,0.000,0.000,0.350,-0.180,0.000,0.870,0.000,0.000,0.000",
+      "observation_names": "command,motion_anchor_ori_b,base_ang_vel,joint_pos,joint_vel,actions",
+      "joint_damping": "2.558,6.309,2.558,6.309,1.814,1.814,2.558,6.309,2.558,6.309,1.814,1.814,2.558,1.814,1.814,0.907,0.907,0.907,0.907,0.907,1.068,1.068,0.907,0.907,0.907,0.907,0.907,1.068,1.068",
+      "observation_terms_clip": "-inf;inf,-inf;inf,-inf;inf,-inf;inf,-inf;inf,-inf;inf",
+      "run_path": "local",
+      "command_names": "motion",
+      "observation_terms_flatten_history_dim": "1.000,1.000,1.000,1.000,1.000,1.000",
+      "observation_terms_scale": "1.000,1.000,1.000,1.000,1.000,1.000",
+      "observation_terms_history_length": "0.000,0.000,0.000,0.000,0.000,0.000",
+      "joint_stiffness": "40.179,99.098,40.179,99.098,28.501,28.501,40.179,99.098,40.179,99.098,28.501,28.501,40.179,28.501,28.501,14.251,14.251,14.251,14.251,14.251,16.778,16.778,14.251,14.251,14.251,14.251,14.251,16.778,16.7",
+      "action_scale": "0.548,0.351,0.548,0.351,0.439,0.439,0.548,0.351,0.548,0.351,0.439,0.439,0.548,0.439,0.439,0.439,0.439,0.439,0.439,0.439,0.075,0.075,0.439,0.439,0.439,0.439,0.439,0.075,0.075",
+      "anchor_body_name": "torso_link"
+    },
+    "model_meta": {
+      "task": "Unitree-G1-Tracking-No-State-Estimation",
+      "unitree_rl_mjlab": "f954f6e add h2 and h2x robot",
+      "versions": {
+        "mjlab": "1.6.0",
+        "mujoco": "3.11.0",
+        "mujoco-warp": "3.11.0"
+      }
+    },
+    "obs_noise_applied": "dr_v1 qpos/qvel/ang_vel only (actor has no gravity/lin_vel/height)"
+  },
+  "command": "/home/skuba/miniforge3/envs/mjlab/bin/python eval/evaluate.py --policy artifacts/E002_brazil_default_s42_it30000 --name E002_brazil_default_s42_it30000 --workers 14"
+}

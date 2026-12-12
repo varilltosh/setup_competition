@@ -1,0 +1,9 @@
+# Build context is the repo root; keep it small.
+.git
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+platform/web/node_modules
+platform/web/dist
+.env
+*.log
