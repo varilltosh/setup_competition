@@ -125,9 +125,13 @@ PY
 api_mode() {
   [ -f .env ] || { cp .env.example .env; sed -i "s/^APP_PASSWORD=.*/APP_PASSWORD=$(head -c 18 /dev/urandom | base64 | tr -d '/+=')/" .env; echo "created .env"; }
   set -a; . ./.env; set +a
-  local PORT=${HTTP_PORT:-80} URL="http://127.0.0.1:${HTTP_PORT:-80}"
+  URL="http://127.0.0.1:${HTTP_PORT:-80}"
   step "stack up (${COMPOSE[*]})"
-  OPH_PLATFORM_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo unknown) "${COMPOSE[@]}" up -d --build
+  # images already built (docker compose build) are reused as they are: a CUDA torch image also runs on CPU, so the
+  # CPU override does not force a rebuild here. Missing images are built.
+  local B=(); for s in api web worker-extract worker-train sim-eval; do
+    docker image inspect "oph/$s:$TAG" >/dev/null 2>&1 || B=(--build); done
+  OPH_PLATFORM_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo unknown) "${COMPOSE[@]}" up -d "${B[@]}"
   for i in $(seq 1 90); do curl -fsS "$URL/api/health" >/dev/null 2>&1 && break; sleep 2; done
   curl -fsS "$URL/api/health" >/dev/null || fail "API not healthy at $URL"
   ok "API healthy"
@@ -192,7 +196,7 @@ api_mode() {
   local VOL; VOL=$(docker volume ls -q | grep -x "oph_oph-data" || true)
   if [ "${DATA_ROOT:-oph-data}" = oph-data ]; then
     local T; T=$(mktemp -d)
-    docker run --rm -v oph_oph-data:/data:ro -v "$T":/out alpine:3.21 cp -r "/data/projects/$PID/eval/$EID" /out/e
+    docker run --rm --user "$(id -u):$(id -g)" -v oph_oph-data:/data:ro -v "$T":/out alpine:3.21 cp -r "/data/projects/$PID/eval/$EID" /out/e
     check_eval "$T/e"; rm -rf "$T"
   else
     check_eval "${DATA_ROOT}/projects/$PID/eval/$EID"

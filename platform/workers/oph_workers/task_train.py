@@ -386,7 +386,7 @@ def run_calibrate(ctx, job):
             return dict(a=float(y[0]), b=0.0)
         b, a = np.polyfit(n, y, 1)
         return dict(a=float(a), b=float(max(b, 0.0)))
-    model = dict(backend="mjlab", device="cuda" if gpu else "cpu", points=res, vram_gb=fit("vram_gb"),
+    model = dict(backend="mjlab", ts=time.time(), device="cuda" if gpu else "cpu", points=res, vram_gb=fit("vram_gb"),
                  rss_gb=fit("rss_gb"), s_per_iter=fit("s_per_iter"),
                  num_steps_per_env=int(cfg.get("num_steps_per_env", 24)),
                  note="linear fits y = a + b * num_envs; VRAM = device memory delta during the run (torch + warp)")
@@ -416,7 +416,7 @@ def _calibrate_sb3(ctx, job):
         if term or trunc:
             env.reset()
     sps = n / (time.time() - t0)
-    model = dict(backend="sb3", per_env_rss_gb=max((rss1 - rss0) / 2**30, 0.05) + 0.25, base_rss_gb=1.5,
+    model = dict(backend="sb3", ts=time.time(), per_env_rss_gb=max((rss1 - rss0) / 2**30, 0.05) + 0.25, base_rss_gb=1.5,
                  steps_per_s_per_core=sps, cpu_cores=os.cpu_count(),
                  note="RAM ~ base + per_env * envs (each SubprocVecEnv worker is a forked process); "
                       "speed ~ min(envs, cores) * steps_per_s_per_core (upper bound; PPO updates add time)")

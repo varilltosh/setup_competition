@@ -200,7 +200,7 @@ def run_extract(video, out_dir, start_s=None, end_s=None, fps=50.0, stance_scale
 
     log("[4/5] quality reports")
     model = mujoco.MjModel.from_xml_path(M.SCENE)
-    rep = dict(source=source, pose=pose_stats, bone_lengths_m={k: round(v, 4) for k, v in Bones.items()},
+    rep = dict(frames=int(len(qpos)), fps=float(mfps), source=source, pose=pose_stats, bone_lengths_m={k: round(v, 4) for k, v in Bones.items()},
                pelvis_height_m=[float(qpos[:, 2].min()), float(qpos[:, 2].max())])
     rep["feet_width"] = M.feet_width_report(model, qpos)
     st("reports")(1, 4)

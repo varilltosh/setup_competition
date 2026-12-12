@@ -1,0 +1,185 @@
+# OPH platform: video -> G1 reference motion -> pose correction -> RL training -> ONNX -> simulation evaluation.
+#   GPU host:  docker compose up -d --build
+#   CPU host:  docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d --build
+# Only the web service publishes a port (HTTP_PORT, default 80). All settings: .env (copy .env.example).
+name: oph
+
+x-backend: &backend
+  restart: unless-stopped
+  environment: &backend-env
+    DATA_ROOT: /data
+    REDIS_URL: redis://redis:6379/0
+    OPH_ROOT: /opt/oph
+    MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-2048}
+    UPLOAD_CHUNK_MB: ${UPLOAD_CHUNK_MB:-16}
+    S3_BUCKET: ${S3_BUCKET:-}
+    S3_PREFIX: ${S3_PREFIX:-oph}
+    AWS_REGION: ${AWS_REGION:-}
+    AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+    AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+    AUTO_RESUME: ${AUTO_RESUME:-1}
+    OPH_PLATFORM_COMMIT: ${OPH_PLATFORM_COMMIT:-unknown}
+  volumes:
+    - ${DATA_ROOT:-oph-data}:/data
+  depends_on:
+    redis:
+      condition: service_healthy
+  logging: &logging
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+services:
+  web:
+    build: { context: ., dockerfile: docker/web/Dockerfile }
+    image: oph/web:${OPH_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:8080"
+    environment:
+      UPLOAD_CHUNK_MB: ${UPLOAD_CHUNK_MB:-16}
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging: *logging
+
+  api:
+    <<: *backend
+    build: { context: ., dockerfile: docker/api/Dockerfile }
+    image: oph/api:${OPH_TAG:-latest}
+    environment:
+      <<: *backend-env
+      APP_PASSWORD: ${APP_PASSWORD:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      SESSION_HOURS: ${SESSION_HOURS:-168}
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+      AUTH_DISABLED: ${AUTH_DISABLED:-0}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  redis:
+    image: redis:7.4.2-alpine
+    restart: unless-stopped
+    # AOF persistence: queued jobs survive a restart of the stack
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "100"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    logging: *logging
+
+  worker-extract:
+    <<: *backend
+    build: { context: ., dockerfile: docker/worker-extract/Dockerfile }
+    image: oph/worker-extract:${OPH_TAG:-latest}
+    environment:
+      <<: *backend-env
+      MUJOCO_GL: osmesa
+      PYOPENGL_PLATFORM: osmesa
+    healthcheck:
+      test: ["CMD", "python", "-m", "oph_workers.health", "extract"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  worker-train:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: docker/worker-train/Dockerfile
+      args:
+        TORCH_INDEX: ${TORCH_INDEX:-https://download.pytorch.org/whl/cu128}
+    image: oph/worker-train:${OPH_TAG:-latest}
+    environment:
+      <<: *backend-env
+      TRAIN_GPU_DEVICE: ${TRAIN_GPU_DEVICE:-0}
+      JOB_TIMEOUT_TRAIN_H: ${JOB_TIMEOUT_TRAIN_H:-72}
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,graphics
+    shm_size: 2gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: ${TRAIN_GPU_COUNT:-1}
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python", "-m", "oph_workers.health", "train"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  sim-eval:
+    <<: *backend
+    build: { context: ., dockerfile: docker/sim-eval/Dockerfile }
+    image: oph/sim-eval:${OPH_TAG:-latest}
+    environment:
+      <<: *backend-env
+      EVAL_WORKERS: ${EVAL_WORKERS:-0}
+      MUJOCO_GL: egl
+      PYOPENGL_PLATFORM: egl
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,graphics
+    shm_size: 1gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python", "-m", "oph_workers.health", "eval"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  tensorboard:
+    image: oph/api:${OPH_TAG:-latest}
+    restart: unless-stopped
+    command: ["tensorboard", "--logdir", "/data/projects", "--path_prefix", "/tensorboard", "--bind_all",
+              "--port", "6006", "--reload_interval", "30"]
+    volumes:
+      - ${DATA_ROOT:-oph-data}:/data:ro
+    depends_on:
+      api:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:6006/tensorboard/"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging: *logging
+
+  # Optional HTTPS with automatic Let's Encrypt certificates: uncomment, set DOMAIN (and ACME_EMAIL) in .env,
+  # change web's ports to "127.0.0.1:8080:8080" (Caddy then owns 80/443), point the domain's DNS at the server.
+  # caddy:
+  #   image: caddy:2.9.1-alpine
+  #   restart: unless-stopped
+  #   ports: ["80:80", "443:443"]
+  #   environment:
+  #     DOMAIN: ${DOMAIN}
+  #     ACME_EMAIL: ${ACME_EMAIL:-}
+  #   volumes:
+  #     - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+  #     - caddy-data:/data
+  #   depends_on: [web]
+
+volumes:
+  oph-data:
+  redis-data:
+  # caddy-data:

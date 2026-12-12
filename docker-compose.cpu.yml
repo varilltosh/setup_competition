@@ -1,0 +1,19 @@
+# Override for machines without an NVIDIA GPU (dev laptop):
+#   docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d --build
+# Removes the GPU reservations, builds the train image with CPU-only torch wheels (~5 GB smaller) and renders with
+# OSMesa. The train worker then reports "no GPU": the UI disables mjlab and training uses the SB3 backend.
+services:
+  worker-train:
+    build:
+      args:
+        TORCH_INDEX: https://download.pytorch.org/whl/cpu
+    environment:
+      MUJOCO_GL: osmesa
+      PYOPENGL_PLATFORM: osmesa
+      NVIDIA_VISIBLE_DEVICES: void
+    deploy: !reset {}
+  sim-eval:
+    environment:
+      MUJOCO_GL: osmesa
+      PYOPENGL_PLATFORM: osmesa
+    deploy: !reset {}
