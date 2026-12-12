@@ -19,8 +19,11 @@ def test_same_episode(cond, seed):
     import stress as ST
     import evaluate as E
     ad = E.make_adapter(POLICY)
-    a = E.run_episode(ad, E.Randomizer(ad.env.model), 0.0, seed, cond == "dr_v1")
-    b = ST.run_episode_ext(ad, ST.StressRandomizer(ad.env.model), 0.0, seed, ST.DR_SETS[cond])
+    # both randomizers snapshot the nominal model before any episode (a dr_v1 episode leaves the model perturbed
+    # until the next sample/restore, exactly as in evaluate.py)
+    r_eval, r_stress = E.Randomizer(ad.env.model), ST.StressRandomizer(ad.env.model)
+    a = E.run_episode(ad, r_eval, 0.0, seed, cond == "dr_v1")
+    b = ST.run_episode_ext(ad, r_stress, 0.0, seed, ST.DR_SETS[cond])
     for k in KEYS:
         assert a[k] == b[k], k
     assert np.array_equal(a["sat_substeps"], b["sat_substeps"])

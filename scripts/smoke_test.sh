@@ -129,10 +129,10 @@ api_mode() {
   step "stack up (${COMPOSE[*]})"
   # images already built (docker compose build) are reused as they are: a CUDA torch image also runs on CPU, so the
   # CPU override does not force a rebuild here. Missing images are built.
-  local B=(); for s in api web worker-extract worker-train sim-eval; do
-    docker image inspect "oph/$s:$TAG" >/dev/null 2>&1 || B=(--build); done
-  OPH_PLATFORM_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo unknown) "${COMPOSE[@]}" up -d "${B[@]}"
-  for i in $(seq 1 90); do curl -fsS "$URL/api/health" >/dev/null 2>&1 && break; sleep 2; done
+  local BUILD=(); for s in api web worker-extract worker-train sim-eval; do
+    docker image inspect "oph/$s:$TAG" >/dev/null 2>&1 || BUILD=(--build); done
+  OPH_PLATFORM_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo unknown) "${COMPOSE[@]}" up -d "${BUILD[@]}"
+  for _ in $(seq 1 90); do curl -fsS "$URL/api/health" >/dev/null 2>&1 && break; sleep 2; done
   curl -fsS "$URL/api/health" >/dev/null || fail "API not healthy at $URL"
   ok "API healthy"
   CJ=$(mktemp)
@@ -193,7 +193,6 @@ api_mode() {
   JID=$(C -H 'content-type: application/json' -d "{\"policy\":\"train/$RID/exports/final\",\"episodes\":4,\"conditions\":[\"nominal\",\"dr_v1\"],\"videos\":true}" "$URL/api/projects/$PID/eval" | J 'd["id"]')
   wait_job "$JID" 3600 || fail "eval job"
   local EID; EID=$(C "$URL/api/jobs/$JID" | J 'd["params"]["eval_id"]')
-  local VOL; VOL=$(docker volume ls -q | grep -x "oph_oph-data" || true)
   if [ "${DATA_ROOT:-oph-data}" = oph-data ]; then
     local T; T=$(mktemp -d)
     docker run --rm --user "$(id -u):$(id -g)" -v oph_oph-data:/data:ro -v "$T":/out alpine:3.21 cp -r "/data/projects/$PID/eval/$EID" /out/e
