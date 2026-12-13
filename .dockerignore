@@ -7,3 +7,4 @@ platform/web/node_modules
 platform/web/dist
 .env
 *.log
+third_party

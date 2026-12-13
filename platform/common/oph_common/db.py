@@ -102,7 +102,7 @@ def create_job(kind, project_id, params, job_id=None):
     jid = job_id or new_id()
     with connect() as con:
         con.execute("INSERT INTO jobs(id, project_id, kind, queue, status, params, created) VALUES (?,?,?,?,?,?,?)",
-                    (jid, project_id, kind, config.KIND_QUEUE[kind], "queued", json.dumps(params), time.time()))
+                    (jid, project_id, kind, config.queue_for(kind, params), "queued", json.dumps(params), time.time()))
     return get_job(jid)
 
 

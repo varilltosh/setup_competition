@@ -6,7 +6,7 @@ import type { StepProps } from "../pages/Project";
 
 export default function ExtractStep({ pid, st, reload }: StepProps) {
   const [opts, setOpts] = useState<any>(null);
-  const [p, setP] = useState({ start_s: 0, end_s: NaN, fps: 50, stance_scale: 1.0, backend: "mediapipe" });
+  const [p, setP] = useState({ start_s: 0, end_s: NaN, fps: 50, stance_scale: 1.0, backend: "mediapipe", moving_cam: false, f_mm: NaN });
   const [err, setErr] = useState<unknown>(null);
   const [quality, setQuality] = useState<any>(null);
   const vid = useRef<HTMLVideoElement>(null);
@@ -19,7 +19,7 @@ export default function ExtractStep({ pid, st, reload }: StepProps) {
   const run = async () => {
     setErr(null);
     try {
-      await api(`projects/${pid}/extract`, { json: { ...p, start_s: p.start_s || null, end_s: isFinite(p.end_s) ? p.end_s : null } });
+      await api(`projects/${pid}/extract`, { json: { ...p, start_s: p.start_s || null, end_s: isFinite(p.end_s) ? p.end_s : null, f_mm: isFinite(p.f_mm) ? p.f_mm : null } });
       reload();
     } catch (e) { setErr(e); }
   };
@@ -45,11 +45,18 @@ export default function ExtractStep({ pid, st, reload }: StepProps) {
               <div><Num label={`Trim end [s]${dur ? ` (video ${dur.toFixed(1)} s)` : ""}`} value={isFinite(p.end_s) ? p.end_s : undefined} step={0.1} onChange={(v) => setP({ ...p, end_s: v })} />
                 <button className="text-xs text-indigo-600" onClick={() => vid.current && setP({ ...p, end_s: +vid.current.currentTime.toFixed(2) })}>use current video time</button></div>
               <Num label="Frame rate [fps]" value={p.fps} min={10} max={120} onChange={(v) => setP({ ...p, fps: v })} hint="motion & normalised video (50 = training rate)" />
-              <Num label="Stance scale" value={p.stance_scale} step={0.05} min={0.3} max={1.5} onChange={(v) => setP({ ...p, stance_scale: v })} hint="<1 narrows the feet (as motions.py --stance-scale)" />
+              {p.backend === "gvhmr_gmr" ? <div /> :
+                <Num label="Stance scale" value={p.stance_scale} step={0.05} min={0.3} max={1.5} onChange={(v) => setP({ ...p, stance_scale: v })} hint="<1 narrows the feet (as motions.py --stance-scale)" />}
               <label className="col-span-2 block"><span className="label">Pose backend</span>
                 <select className="input" value={p.backend} onChange={(e) => setP({ ...p, backend: e.target.value })}>
                   {Object.entries<any>(backends).map(([k, b]) => <option key={k} value={k} disabled={!b.available}>{b.label || k}{b.available ? "" : ` — unavailable: ${b.reason}`}</option>)}
                 </select></label>
+              {p.backend === "gvhmr_gmr" && <>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={p.moving_cam} onChange={(e) => setP({ ...p, moving_cam: e.target.checked })} />
+                  Camera moves (pan/handheld)</label>
+                <Num label="Focal length [mm, full-frame]" value={isFinite(p.f_mm) ? p.f_mm : undefined} min={8} max={400} onChange={(v) => setP({ ...p, f_mm: v })} hint="empty = GVHMR's estimate; phone 1x ≈ 24" />
+                <p className="col-span-2 text-xs text-slate-500">GVHMR (3D human from video) + GMR (retarget to G1), the method of the original repo's reference motions. Runs on the GPU worker; a 15 s clip takes a few minutes.</p>
+              </>}
             </div>
             {err != null && <ErrorBox error={err} onClose={() => setErr(null)} />}
             <button className="btn-primary" disabled={!!busy} onClick={run}>{st.files.motion_raw ? "Re-run extraction" : "Run extraction"}</button>

@@ -122,6 +122,37 @@ services:
       retries: 3
       start_period: 60s
 
+  # Optional: GVHMR + GMR extraction (needs an NVIDIA GPU). Enabled with COMPOSE_PROFILES=gvhmr in .env; the image
+  # copies the checkpoints/body models from GVHMR_CHECKPOINTS_DIR at build time (see docker/worker-gvhmr/Dockerfile).
+  worker-gvhmr:
+    <<: *backend
+    profiles: ["gvhmr"]
+    build:
+      context: .
+      dockerfile: docker/worker-gvhmr/Dockerfile
+      additional_contexts:
+        gvhmr_checkpoints: ${GVHMR_CHECKPOINTS_DIR:-./third_party/gvhmr_checkpoints}
+    image: oph/worker-gvhmr:${OPH_TAG:-latest}
+    environment:
+      <<: *backend-env
+      MUJOCO_GL: egl
+      PYOPENGL_PLATFORM: egl
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,graphics
+    shm_size: 2gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python", "-m", "oph_workers.health", "extract_gvhmr"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
   sim-eval:
     <<: *backend
     build: { context: ., dockerfile: docker/sim-eval/Dockerfile }

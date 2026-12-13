@@ -22,7 +22,15 @@ TRAIN_GPU = os.environ.get("TRAIN_GPU_DEVICE", "0")
 JOB_TIMEOUT_TRAIN_H = _int("JOB_TIMEOUT_TRAIN_H", 72)
 AUTO_RESUME = os.environ.get("AUTO_RESUME", "1") == "1"
 
-QUEUES = ("extract", "train", "eval")
+QUEUES = ("extract", "extract_gvhmr", "train", "eval")
 # job kind -> queue
 KIND_QUEUE = dict(extract="extract", retarget="extract", train="train", export="train", calibrate="train",
                   mjlab_motion="train", eval="eval")
+# extract jobs with a backend listed here go to that backend's own worker (a separate image with its own GPU stack)
+BACKEND_QUEUE = dict(gvhmr_gmr="extract_gvhmr")
+
+
+def queue_for(kind, params=None):
+    if kind == "extract" and params:
+        return BACKEND_QUEUE.get(params.get("backend"), KIND_QUEUE[kind])
+    return KIND_QUEUE[kind]

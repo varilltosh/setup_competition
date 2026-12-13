@@ -34,7 +34,7 @@ def _file(proj, rel, what):
 def submit(kind, pid, params):
     job = db.create_job(kind, pid, params)
     try:
-        enqueue(r(), job["id"], config.KIND_QUEUE[kind])
+        enqueue(r(), job["id"], job["queue"])
     except Exception as e:
         set_status(job["id"], "failed", error=f"could not enqueue (is Redis up?): {e}")
         raise HTTPException(503, f"queue unavailable: {e}")
@@ -49,6 +49,8 @@ class ExtractReq(BaseModel):
     fps: float = Field(50.0, ge=10, le=120)
     stance_scale: float = Field(1.0, ge=0.3, le=1.5)
     backend: str = "mediapipe"
+    moving_cam: bool = False                       # gvhmr_gmr only
+    f_mm: int | None = Field(None, ge=8, le=400)   # gvhmr_gmr only
 
 
 @router.post("/projects/{pid}/extract")
@@ -60,7 +62,21 @@ def extract(pid: str, body: ExtractReq):
         raise HTTPException(400, "upload a video first")
     if body.start_s is not None and body.end_s is not None and body.end_s <= body.start_s:
         raise HTTPException(400, "trim end must be after trim start")
+    if body.backend not in ("mediapipe", "gvhmr_gmr"):
+        raise HTTPException(400, f"unknown backend {body.backend}")
+    q = config.queue_for("extract", body.model_dump())
+    if q != "extract" and not queue_has_worker(q):
+        raise HTTPException(400, f"no worker is running for the {body.backend} backend: set COMPOSE_PROFILES=gvhmr "
+                                 f"in .env and run docker compose up -d (needs an NVIDIA GPU)")
     return submit("extract", pid, dict(body.model_dump(), video=f"input/{vids[0]}"))
+
+
+def queue_has_worker(queue):
+    try:
+        from rq import Queue, Worker
+        return any(Worker.all(queue=Queue(queue, connection=r())))
+    except Exception:
+        return False
 
 
 class RetargetReq(BaseModel):

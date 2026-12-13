@@ -100,6 +100,16 @@ def _options():
 @router.get("/options")
 def options():
     o = dict(_options())
+    # A backend runs in a worker image, not in the api image: it is available when a worker listens on its queue
+    # (checked on every call; the import check of oph_extract.backends_info() only applies inside that worker).
+    from .routes_jobs import queue_has_worker
+    labels = dict(mediapipe="MediaPipe (CPU, fast)", gvhmr_gmr="GVHMR + GMR (GPU, better 3D)")
+    hint = dict(gvhmr_gmr="start the GPU worker: COMPOSE_PROFILES=gvhmr in .env, then docker compose up -d")
+    b = {k: dict(v, label=labels.get(k, k)) for k, v in (o.get("backends") or {}).items()}
+    for name in b:
+        up = queue_has_worker(config.BACKEND_QUEUE.get(name, "extract"))
+        b[name].update(available=up, reason="" if up else hint.get(name, "the extract worker is not running"))
+    o["backends"] = b
     o["baselines"] = [dict(path=f"artifacts/{d}", name=d) for d in
                       sorted(os.listdir(os.path.join(config.OPH_ROOT, "artifacts")))
                       if os.path.exists(os.path.join(config.OPH_ROOT, "artifacts", d, "policy.onnx"))]

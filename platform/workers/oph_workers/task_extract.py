@@ -1,4 +1,5 @@
-"""Pipeline 1 jobs (queue "extract"): video -> pose -> motion_raw (oph_extract.run_extract), and retarget of an
+"""Pipeline 1 jobs (queue "extract", or "extract_gvhmr" for the GVHMR+GMR backend in its own image): video -> pose ->
+motion_raw (oph_extract.run_extract), and retarget of an
 uploaded pose file (pose.npz from MediaPipe) -> motion_raw."""
 import os
 import json
@@ -16,11 +17,13 @@ def run_extract(ctx, job):
     from oph_extract import run_extract as extract
     res = extract(video, proj, start_s=p.get("start_s"), end_s=p.get("end_s"), fps=float(p.get("fps", 50)),
                   stance_scale=float(p.get("stance_scale", 1.0)), backend=p.get("backend", "mediapipe"),
+                  backend_options=dict(moving_cam=bool(p.get("moving_cam")), f_mm=p.get("f_mm")),
                   progress=lambda pct, stage: (ctx.check_cancel(), ctx.progress(pct, stage)), log=ctx.log)
     q = res["quality"]
     s3sync.upload([res["motion"], os.path.join(proj, "motions", "quality.json")], pid, "motions", ctx.log)
-    return dict(motion="motions/motion_raw.npz", pose="poses/pose.npz", pose_check="poses/pose_check.mp4",
-                preview="motions/preview.mp4", video_norm="input/video_norm.mp4", quality="motions/quality.json",
+    files = dict(motion="motions/motion_raw.npz", pose="poses/pose.npz", pose_check="poses/pose_check.mp4",
+                 preview="motions/preview.mp4", video_norm="input/video_norm.mp4", quality="motions/quality.json")
+    return dict({k: v for k, v in files.items() if os.path.exists(os.path.join(proj, v))},
                 summary=dict(frames=q["flags"]["frames"], flags=q["flags"]["counts"],
                              static_balance=f"{q['static_balance']['ok']}/{q['static_balance']['n']}",
                              open_loop=q["open_loop"], feet_width_median_m=q["feet_width"]["median_m"]),

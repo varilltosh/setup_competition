@@ -134,3 +134,16 @@ def test_editor_routes(client):
     st = client.get(f"/api/projects/{pid}").json()
     assert st["steps"]["correct"] == "done"
     assert client.post(f"/api/projects/{pid}/editor/ik", json={"qpos": f0, "targets": {"nope": [0, 0, 1]}}).status_code == 422
+
+
+def test_gvhmr_backend_needs_its_worker(client):
+    login(client)
+    pid = client.post("/api/projects", json={"name": "g"}).json()["id"]
+    from oph_common import paths
+    os.makedirs(paths.project_dir(pid, "input"), exist_ok=True)
+    open(paths.project_dir(pid, "input", "video.mp4"), "wb").close()
+    r = client.post(f"/api/projects/{pid}/extract", json={"backend": "gvhmr_gmr"})
+    assert r.status_code == 400 and "COMPOSE_PROFILES=gvhmr" in r.json()["detail"]
+    assert client.post(f"/api/projects/{pid}/extract", json={"backend": "nope"}).status_code == 400
+    b = client.get("/api/options").json()["backends"]
+    assert b["gvhmr_gmr"]["available"] is False

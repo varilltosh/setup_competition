@@ -25,7 +25,7 @@ done
 
 VIDEO=oph/data/dancevideo_14s.mp4
 [ -f "$VIDEO" ] || { echo "missing $VIDEO"; exit 1; }
-if [ "$CPU" = 0 ] && ! docker info 2>/dev/null | grep -qi 'nvidia' ; then CPU=1; fi
+if [ "$CPU" = 0 ] && ! docker info 2>/dev/null | grep -i 'nvidia' >/dev/null; then CPU=1; fi
 if [ "$CPU" = 0 ] && ! docker run --rm --gpus all nvidia/cuda:12.8.1-base-ubuntu24.04 nvidia-smi >/dev/null 2>&1; then
   echo "!! GPU not usable from Docker (nvidia-smi failed in a container) -> CPU override"; CPU=1
 fi
@@ -40,12 +40,16 @@ need() { for f in "$@"; do [ -s "$f" ] || fail "missing output: $f"; done; ok "o
 unit_tests() {
   step "unit tests (pytest inside the images)"
   docker run --rm -e MUJOCO_GL=osmesa -w /opt/tests "oph/api:$TAG" python -m pytest -q -p no:cacheprovider \
-    test_schema.py test_scoring.py test_api.py test_editor.py || fail "api image tests"
+    test_schema.py test_scoring.py test_api.py test_editor.py test_gvhmr.py || fail "api image tests"
   docker run --rm -e MUJOCO_GL=osmesa -w /opt/tests "oph/sim-eval:$TAG" python -m pytest -q -p no:cacheprovider \
     test_stress_equivalence.py test_scoring.py || fail "sim-eval image tests"
   local gpu=(); [ "$CPU" = 0 ] && gpu=(--gpus all)
   docker run --rm "${gpu[@]}" -e MUJOCO_GL=osmesa -w /opt/tests "oph/worker-train:$TAG" python -m pytest -q \
     -p no:cacheprovider -W ignore::DeprecationWarning test_onnx_parity.py test_mjlab_motion.py || fail "train image tests"
+  if docker image inspect "oph/worker-gvhmr:$TAG" >/dev/null 2>&1; then   # optional image (COMPOSE_PROFILES=gvhmr)
+    docker run --rm "${gpu[@]}" -e MUJOCO_GL=osmesa -w /opt/tests "oph/worker-gvhmr:$TAG" python -m pytest -q \
+      -p no:cacheprovider -rs test_gvhmr.py || fail "gvhmr image tests"
+  fi
   ok "unit tests"
 }
 
@@ -185,7 +189,7 @@ api_mode() {
   local RID; RID=$(C "$URL/api/jobs/$JID" | J 'd["params"]["run_id"]')
   step "3/4 ONNX export (done by the train job) -> check"
   local ST; ST=$(C "$URL/api/projects/$PID")
-  echo "$ST" | J '[r for r in d["runs"] if r["run_id"]=="'"$RID"'"][0]["final_policy"]' | grep -q True || fail "no policy.onnx in run"
+  echo "$ST" | J '[r for r in d["runs"] if r["run_id"]=="'"$RID"'"][0]["final_policy"]' | grep True >/dev/null || fail "no policy.onnx in run"
   [ "$(C -o /dev/null -w '%{http_code}' "$URL/api/projects/$PID/files/train/$RID/policy.onnx")" = 200 ] || fail "download policy.onnx"
   ok "train/$RID/policy.onnx (+policy.json, parity)"
   [ "$(curl -s -b "$CJ" -o /dev/null -w '%{http_code}' "$URL/api/projects/$PID/files/train/$RID/config.json")" = 200 ] || fail "run config.json"
