@@ -169,6 +169,35 @@ class VramWatchdog:
         return used
 
 
+class RamWatchdog:
+    """Stops training if the RAM of the training processes (this worker's child tree, proportional set size so forked
+    SB3 env workers are not counted twice) stays above the limit the user selected (+ margin) for 3 samples."""
+
+    def __init__(self, limit_gb, margin_gb=0.5):
+        self.limit, self.margin, self.over, self.peak = limit_gb, margin_gb, 0, 0.0
+
+    def used_gb(self):
+        import psutil
+        tot = 0
+        for c in psutil.Process().children(recursive=True):
+            try:
+                mi = c.memory_full_info()
+                tot += getattr(mi, "pss", None) or mi.rss
+            except (psutil.Error, OSError):
+                pass
+        return tot / 2**30
+
+    def sample(self):
+        used = self.used_gb()
+        self.peak = max(self.peak, used)
+        if self.limit:
+            self.over = self.over + 1 if used > self.limit + self.margin else 0
+            if self.over >= 3:
+                raise RuntimeError(f"RAM limit exceeded: training uses {used:.2f} GB > limit {self.limit:.2f} GB "
+                                   f"(+{self.margin} GB margin). Lower num_envs or raise the RAM limit.")
+        return used
+
+
 def write_run_config(run_dir, job, backend, cfg, motion, gpu):
     p = os.path.join(run_dir, "config.json")
     soft = sysinfo.software_info()
@@ -216,6 +245,9 @@ def run_train(ctx, job):
     base = sysinfo.gpu_info()
     baseline = base["gpus"][0]["memory_used_gb"] if base["available"] else 0.0
     wd = VramWatchdog(ctx, cfg.get("vram_budget_gb"), baseline)
+    rw = RamWatchdog(cfg.get("max_ram_gb"))
+    ctx.log(f"limits (enforced): VRAM {cfg.get('vram_budget_gb') or 'none'} GB, RAM {cfg.get('max_ram_gb') or 'none'} GB"
+            + (f"; num_envs {cfg['num_envs']}" if cfg.get("num_envs") else ""))
     total = None
 
     if backend == "mjlab":
@@ -264,6 +296,7 @@ def run_train(ctx, job):
             ctx.metric(rec)
         ctx.progress(100 * min(progress_of(state["step"]), 0.99), "training")
         wd.sample()
+        rw.sample()
 
     log_f = open(os.path.join(run_dir, "logs", "train.log"), "a", buffering=1)
     try:
@@ -276,7 +309,8 @@ def run_train(ctx, job):
         log_f.close()
     if code != 0:
         raise RuntimeError(f"training process exited with code {code} (see log)")
-    ctx.log(f"training finished in {(time.time() - t0) / 60:.1f} min; peak extra VRAM {wd.peak:.2f} GB")
+    ctx.log(f"training finished in {(time.time() - t0) / 60:.1f} min; peak extra VRAM {wd.peak:.2f} GB, "
+            f"peak RAM {rw.peak:.2f} GB")
     ctx.progress(97, "export")
     exp = export_checkpoint(ctx, pid, run_id, backend, None, final=True)
     return dict(run_id=run_id, run_dir=f"train/{run_id}", export=exp, peak_vram_gb=wd.peak,

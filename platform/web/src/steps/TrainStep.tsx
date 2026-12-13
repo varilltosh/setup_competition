@@ -27,8 +27,18 @@ export default function TrainStep({ pid, st, reload }: StepProps) {
 
   useEffect(() => { api("presets").then(setPresets).catch(setErr); }, []);
   useEffect(() => { if (gpu) setBackend(hasGpu ? "mjlab" : "sb3"); }, [gpu?.online, hasGpu]);  // eslint-disable-line
-  // fill_gpu: size num_envs on the server so the GPU memory reaches GPU_TARGET_PERCENT (off for the tiny quick test)
-  useEffect(() => { if (presets) setCfg({ ...clone(presets[preset][backend]), ...(backend === "mjlab" && preset !== "quick" ? { fill_gpu: true } : {}) }); }, [presets, preset, backend]);
+  // pre-selected limits = GPU_TARGET_PERCENT of the card / host RAM (the user edits them; they are enforced while training)
+  const pct = gpu?.target_pct ?? 70;
+  const defVram = hasGpu ? Math.floor(gpu.gpu.gpus[0].memory_total_gb * pct / 10) / 10 : undefined;
+  const defRam = gpu?.host?.ram_total_gb ? Math.floor(gpu.host.ram_total_gb * pct / 10) / 10 : undefined;
+  useEffect(() => {
+    if (presets) setCfg({ ...clone(presets[preset][backend]), max_ram_gb: defRam,
+      ...(backend === "mjlab" ? { vram_budget_gb: defVram, auto_envs: preset !== "quick" } : {}) });
+  }, [presets, preset, backend, defVram, defRam]);
+  // auto_envs: num_envs follows the selected VRAM (the server computes it, the form shows it)
+  useEffect(() => {
+    if (cfg.auto_envs && est?.num_envs && est.num_envs !== cfg.num_envs) setCfg((c) => ({ ...c, num_envs: est.num_envs }));
+  }, [est?.num_envs, cfg.auto_envs]);  // eslint-disable-line
   useEffect(() => {
     if (!motion && motions.length) {
       const pref = motions.find((m: any) => m.path === "motions/motion_corrected.npz") || motions.find((m: any) => m.path === "motions/motion_raw.npz") || motions[0];
@@ -42,17 +52,12 @@ export default function TrainStep({ pid, st, reload }: StepProps) {
 
   const set = (k: string, v: any) => setCfg((c) => ({ ...c, [k]: v }));
   const setDr = (k: string, v: any) => setCfg((c) => ({ ...c, dr: { ...c.dr, [k]: { ...c.dr[k], ...v } } }));
-  const calJob = st.jobs.find((j: any) => j.kind === "calibrate" && (j.status === "running" || j.status === "queued"));
   const start = async () => {
     setErr(null);
     try {
       const j = await api(`projects/${pid}/train`, { json: { backend, motion, config: cfg, name: name || undefined } });
       setSelRun(j.params.run_id); reload();
     } catch (e) { setErr(e); }
-  };
-  const calibrate = async () => {
-    setErr(null);
-    try { await api(`projects/${pid}/calibrate`, { json: { backend, motion, config: cfg } }); reload(); } catch (e) { setErr(e); }
   };
   const vramFree = hasGpu ? Math.max(...gpu.gpu.gpus.map((g: any) => g.memory_free_gb)) : 0;
 
@@ -80,32 +85,23 @@ export default function TrainStep({ pid, st, reload }: StepProps) {
               <input className="input w-40" value={name} onChange={(e) => setName(e.target.value)} /></label>
           </div>
 
-          {backend === "mjlab" ? <MjlabForm cfg={cfg} set={set} setDr={setDr} /> : <Sb3Form cfg={cfg} set={set} />}
+          {backend === "mjlab" ? <MjlabForm cfg={cfg} set={(k: string, v: any) => k === "num_envs" ? setCfg((c) => ({ ...c, num_envs: v, auto_envs: false })) : set(k, v)} setDr={setDr} /> : <Sb3Form cfg={cfg} set={set} />}
 
           <div className="rounded-md bg-slate-50 p-3">
             <div className="mb-2 font-medium">Resources</div>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              {backend === "mjlab" && (
-                <div className="col-span-2 md:col-span-4">
-                  <Toggle label={`Fill the GPU (size num_envs so ${est?.fill?.pct ?? 70} % of the GPU memory is in use)`} checked={!!cfg.fill_gpu} onChange={(v) => set("fill_gpu", v)} />
-                  {cfg.fill_gpu && est?.fill?.num_envs && <p className="text-xs text-slate-600">
-                    → num_envs = <b>{est.fill.num_envs}</b>, VRAM budget {est.fill.budget_gb.toFixed(1)} GB of {est.fill.total_gb.toFixed(1)} GB (chosen when you press Start, from the memory free at that moment)</p>}
-                  {cfg.fill_gpu && est && !est.fill?.num_envs && <p className="text-xs text-rose-700">
-                    {est.available === false ? "Run 'Calibrate estimator' once so the GPU can be filled to the target." : "No room: GPU memory is already above the target or too little is left."}</p>}
-                </div>)}
-              {backend === "mjlab" && !cfg.fill_gpu && <Num label={`VRAM budget [GB]${hasGpu ? ` (free ${vramFree.toFixed(1)})` : ""}`} value={cfg.vram_budget_gb} step={0.5} min={0}
-                onChange={(v) => set("vram_budget_gb", isFinite(v) && v > 0 ? v : undefined)} hint="enforced: the job stops if it exceeds the budget" />}
-              <Num label="RAM limit [GB] (warning only)" value={cfg.max_ram_gb} step={1} min={0} onChange={(v) => set("max_ram_gb", isFinite(v) && v > 0 ? v : undefined)} />
+              {backend === "mjlab" && <Num label={`VRAM to use [GB]${hasGpu ? ` (card ${gpu.gpu.gpus[0].memory_total_gb.toFixed(1)}, free ${vramFree.toFixed(1)})` : ""}`} value={cfg.vram_budget_gb} step={0.5} min={0}
+                onChange={(v) => set("vram_budget_gb", isFinite(v) && v > 0 ? v : undefined)} hint="enforced: the job stops if it goes over" />}
+              <Num label={`RAM to use [GB]${gpu?.host?.ram_total_gb ? ` (host ${gpu.host.ram_total_gb.toFixed(1)})` : ""}`} value={cfg.max_ram_gb} step={1} min={0}
+                onChange={(v) => set("max_ram_gb", isFinite(v) && v > 0 ? v : undefined)} hint="enforced: the job stops if it goes over" />
+              {backend === "mjlab" && <div className="col-span-2 flex items-end md:col-span-2">
+                <Toggle label="Choose num_envs from this VRAM" checked={!!cfg.auto_envs} onChange={(v) => set("auto_envs", v)}
+                  hint={cfg.auto_envs ? `→ num_envs = ${est?.num_envs ?? "…"} (editing num_envs yourself turns this off)` : "num_envs is set by hand below"} /></div>}
             </div>
             <Estimate est={est} cfg={cfg} backend={backend} onFit={(n) => set("num_envs", n)} />
-            <div className="mt-2 flex items-center gap-2">
-              <button className="btn-secondary" disabled={!motion || !!calJob} onClick={calibrate}>{calJob ? "calibrating…" : "Calibrate estimator"}</button>
-              <span className="text-xs text-slate-500">short runs at a few env counts → measured VRAM, RAM and speed (≈1–3 min)</span>
-            </div>
-            {calJob && <div className="mt-2"><JobPanel jobId={calJob.id} title="Calibration" onDone={reload} showLog={false} /></div>}
           </div>
           {err != null && <ErrorBox error={err} onClose={() => setErr(null)} />}
-          <button className="btn-primary" disabled={!motion || (backend === "mjlab" && !hasGpu) || (!cfg.fill_gpu && est?.over_budget && !!cfg.vram_budget_gb) || (!!cfg.fill_gpu && backend === "mjlab" && !est?.fill?.num_envs)} onClick={start}>Start training</button>
+          <button className="btn-primary" disabled={!motion || (backend === "mjlab" && !hasGpu) || (backend === "mjlab" && est?.over_budget && !!cfg.vram_budget_gb)} onClick={start}>Start training</button>
         </div>
         <div className="space-y-3">
           <div className="card">
@@ -139,6 +135,7 @@ function Estimate({ est, cfg, backend, onFit }: { est: any; cfg: Cfg; backend: s
       {backend === "mjlab" && <div className={est.over_budget ? "text-rose-700" : ""}>VRAM ≈ <b>{est.vram_gb.toFixed(1)} GB</b>{est.over_budget && " (over budget)"}</div>}
       <div className={est.over_ram ? "text-rose-700" : ""}>RAM ≈ <b>{est.ram_gb.toFixed(1)} GB</b></div>
       <div>{Math.round(est.steps_per_s).toLocaleString()} env steps/s</div>
+      {est.builtin_model && <p className="col-span-2 text-xs text-slate-500 md:col-span-4">Estimate from built-in numbers (measured once on an RTX 4060, only up to 512 envs, so larger sizes are a guess). The limits you set are enforced either way.</p>}
       {backend === "mjlab" && est.fit_num_envs != null && est.fit_num_envs !== cfg.num_envs && (
         <button className="col-span-2 text-left text-xs text-indigo-600" onClick={() => onFit(est.fit_num_envs)}>
           Auto-fit: use num_envs = {est.fit_num_envs} (largest that fits {cfg.vram_budget_gb ? "the budget" : "free VRAM"})

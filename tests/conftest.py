@@ -1,7 +1,7 @@
 """Tests run inside the images (scripts/smoke_test.sh runs them):
   api image:          test_schema.py test_scoring.py test_api.py test_editor.py
   sim-eval image:     test_stress_equivalence.py
-  worker-train image: test_onnx_parity.py test_mjlab_motion.py
+  worker-train image: test_onnx_parity.py test_mjlab_motion.py test_watchdogs.py
   worker-extract / worker-gvhmr images: test_gvhmr.py (the real extraction runs only in worker-gvhmr with a GPU)
 Tests that need a package or file not present in the current image are skipped."""
 import os

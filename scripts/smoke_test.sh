@@ -45,7 +45,7 @@ unit_tests() {
     test_stress_equivalence.py test_scoring.py || fail "sim-eval image tests"
   local gpu=(); [ "$CPU" = 0 ] && gpu=(--gpus all)
   docker run --rm "${gpu[@]}" -e MUJOCO_GL=osmesa -w /opt/tests "oph/worker-train:$TAG" python -m pytest -q \
-    -p no:cacheprovider -W ignore::DeprecationWarning test_onnx_parity.py test_mjlab_motion.py || fail "train image tests"
+    -p no:cacheprovider -W ignore::DeprecationWarning test_onnx_parity.py test_mjlab_motion.py test_watchdogs.py || fail "train image tests"
   if docker image inspect "oph/worker-gvhmr:$TAG" >/dev/null 2>&1; then   # optional image (COMPOSE_PROFILES=gvhmr)
     docker run --rm "${gpu[@]}" -e MUJOCO_GL=osmesa -w /opt/tests "oph/worker-gvhmr:$TAG" python -m pytest -q \
       -p no:cacheprovider -rs test_gvhmr.py || fail "gvhmr image tests"

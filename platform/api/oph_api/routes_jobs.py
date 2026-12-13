@@ -113,18 +113,12 @@ def train(pid: str, body: TrainReq):
     gpu = bool(sysinfo and sysinfo["gpu"]["available"])
     if body.backend == "mjlab" and not gpu and not body.config.get("allow_cpu"):
         raise HTTPException(409, "mjlab needs a GPU and none is available: use the sb3 backend (or allow_cpu)")
-    if gpu and body.backend == "mjlab" and body.config.get("fill_gpu"):
-        # size the job so the GPU ends up at GPU_TARGET_PERCENT % memory (needs the calibration of this machine)
-        from .routes_system import calibration, fill_plan
-        cal = calibration().get("mjlab")
-        if not cal:
-            raise HTTPException(409, "'Fill the GPU' needs a calibration of this GPU: click 'Calibrate estimator' once "
-                                     "(1-3 min), or untick 'Fill the GPU' and set num_envs yourself")
-        plan = fill_plan(sysinfo, cal, config.GPU_TARGET_PERCENT)
-        if not plan:
-            raise HTTPException(409, f"no room: the GPU is already above {config.GPU_TARGET_PERCENT} % or too little "
-                                     f"memory is left for the minimum 64 envs (stop other GPU jobs first)")
-        body.config.update(num_envs=plan["num_envs"], vram_budget_gb=round(plan["budget_gb"], 2))
+    if body.backend == "mjlab" and body.config.get("auto_envs") and body.config.get("vram_budget_gb"):
+        from .routes_system import envs_for_vram
+        n = envs_for_vram(float(body.config["vram_budget_gb"]))
+        if n is None:
+            raise HTTPException(409, "the VRAM you selected is too small even for 64 envs: select more VRAM")
+        body.config["num_envs"] = n
     if gpu and body.config.get("vram_budget_gb"):
         free = max(g["memory_free_gb"] for g in sysinfo["gpu"]["gpus"])
         if body.config["vram_budget_gb"] > free + 0.25:
