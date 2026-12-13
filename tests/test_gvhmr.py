@@ -64,8 +64,8 @@ def _gpu():
 @pytest.mark.skipif(not os.environ.get("GVHMR_HOME"), reason="only in the worker-gvhmr image")
 def test_real_extraction_3s(tmp_path):
     import oph_extract
-    from conftest import OPH
     from oph_motion_io import validate_npz
+    OPH = os.path.dirname(os.path.abspath(oph_extract.__file__))   # works whatever folder pytest runs from
     assert oph_extract.GvhmrGmrBackend.available()[0]
     if not _gpu():
         pytest.skip("no CUDA GPU visible in this container")
