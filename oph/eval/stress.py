@@ -371,7 +371,8 @@ def episode_seed(base, cond_index, name, i):
 
 def run_stress(policy, out, motion=None, conditions=None, episodes=20, seed=1000, workers=None, weights=None,
                cond_weights=None, baseline=None, videos=True, video_path=None, video_condition=None,
-               progress=None, log=print):
+               progress=None, log=print, cancel_check=None):
+    """cancel_check: optional callable that raises when the job is cancelled (called between videos and while rendering)."""
     conds = conditions or build_conditions(["nominal", "dr_v1"])
     os.makedirs(out, exist_ok=True)
     probe = E.make_adapter(policy, motion)
@@ -441,8 +442,10 @@ def run_stress(policy, out, motion=None, conditions=None, episodes=20, seed=1000
         ranked = sorted(sel, key=key)
         picks = {"worst": ranked[0], "median": ranked[len(ranked) // 2], "best": ranked[-1]}
         try:
-            rep["videos"] = render_videos(policy, motion, conds[vc], vc, picks, out, video_path, log)
+            rep["videos"] = render_videos(policy, motion, conds[vc], vc, picks, out, video_path, log, cancel_check)
         except Exception as ex:          # videos are a bonus: report, do not fail the evaluation
+            if cancel_check:
+                cancel_check()           # ...but a user cancel must stop the whole job, not just the videos
             rep["video_error"] = f"{type(ex).__name__}: {ex}"
             log(f"video rendering failed: {rep['video_error']}")
 
@@ -454,7 +457,7 @@ def run_stress(policy, out, motion=None, conditions=None, episodes=20, seed=1000
     return rep
 
 
-def render_videos(policy, motion, spec, cond, picks, out, dancer_video, log):
+def render_videos(policy, motion, spec, cond, picks, out, dancer_video, log, cancel_check=None):
     sys.path.insert(0, E.ROOT)
     from oph_render import render_panels, VideoPanel, MotionPanel
     ad = E.make_adapter(policy, motion)
@@ -466,6 +469,8 @@ def render_videos(policy, motion, spec, cond, picks, out, dancer_video, log):
     vids = []
     os.makedirs(os.path.join(out, "videos"), exist_ok=True)
     for tag, e in picks.items():
+        if cancel_check:
+            cancel_check()
         r = run_episode_ext(ad, rnd, e["start_t"], e["seed"], spec, record=True)
         rnd.restore()
         fn = os.path.join(out, "videos", f"{tag}_{cond}_seed{e['seed']}.mp4")
@@ -477,7 +482,8 @@ def render_videos(policy, motion, spec, cond, picks, out, dancer_video, log):
         panels.append(MotionPanel(robot_q, 1.0 / ad.env.dt, m, f"robot ({cond})", start_s=ad.env.dt))
         panels.append(MotionPanel(ref.qpos, ref.fps, mujoco.MjModel.from_xml_path(_model_xml(ad)), "reference",
                                   start_s=-e["start_t"]))
-        render_panels(fn, panels, ref.duration - e["start_t"], fps=25.0)
+        render_panels(fn, panels, ref.duration - e["start_t"], fps=25.0,
+                      progress=(lambda d, t: cancel_check()) if cancel_check else None)
         vids.append(dict(tag=tag, condition=cond, seed=e["seed"], file=os.path.relpath(fn, out),
                          completion=r["completion"], fell=r["fell"]))
     return vids

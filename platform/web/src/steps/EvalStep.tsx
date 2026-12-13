@@ -24,7 +24,7 @@ export default function EvalStep({ pid, st, reload }: StepProps) {
   const [seed, setSeed] = useState(1000);
   const [w, setW] = useState({ accuracy: 0.4, continuity: 0.3, balance: 0.3 });
   const [baseline, setBaseline] = useState("");
-  const [videos, setVideos] = useState(true);
+  const [videos, setVideos] = useState(false);   // metrics only unless asked
   const [mode, setMode] = useState<"stress" | "standard">("stress");
   const [err, setErr] = useState<unknown>(null);
   const [sel, setSel] = useState<string | null>(null);
@@ -64,7 +64,7 @@ export default function EvalStep({ pid, st, reload }: StepProps) {
               {motions.map((m: any) => <option key={m.path} value={m.path}>{m.path}</option>)}
             </select></label>
           <div className="flex gap-4 text-sm">
-            <label><input type="radio" checked={mode === "stress"} onChange={() => setMode("stress")} /> Stress evaluation (sub-scores, videos)</label>
+            <label><input type="radio" checked={mode === "stress"} onChange={() => setMode("stress")} /> Stress evaluation (metrics, sub-scores, champion gate)</label>
             <label><input type="radio" checked={mode === "standard"} onChange={() => setMode("standard")} /> Original evaluate.py (dr_v1 headline)</label>
           </div>
           {mode === "stress" && <>
@@ -87,7 +87,7 @@ export default function EvalStep({ pid, st, reload }: StepProps) {
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Num label="Episodes / condition" value={episodes} min={1} onChange={setEpisodes} />
             <Num label="Base seed" value={seed} onChange={setSeed} hint="episode i uses seed + i (fixed)" />
-            {mode === "stress" && <div className="col-span-2 flex items-end"><Toggle label="Render videos (best / median / worst)" checked={videos} onChange={setVideos} /></div>}
+            {mode === "stress" && <div className="col-span-2 flex items-end"><Toggle label="Also render example videos (best / median / worst; slow, optional)" checked={videos} onChange={setVideos} /></div>}
           </div>
           {mode === "stress" && <Collapsible title="Score weights & champion gate">
             <div className="grid grid-cols-3 gap-3">

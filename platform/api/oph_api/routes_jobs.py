@@ -201,7 +201,7 @@ class EvalReq(BaseModel):
     weights: dict | None = None
     condition_weights: dict | None = None
     baseline: str | None = None
-    videos: bool = True
+    videos: bool = False          # metrics only by default; best/median/worst clips are opt-in (slow)
     video_condition: str | None = None
     grid_reps: int = Field(5, ge=0, le=50)
 

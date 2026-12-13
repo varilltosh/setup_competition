@@ -67,7 +67,7 @@ def run_eval(ctx, job):
                         p.get("weights"), p.get("condition_weights"), baseline, bool(p.get("videos", True)), video,
                         p.get("video_condition"),
                         progress=lambda d, t: (ctx.check_cancel(), ctx.progress(90 * d / t, "episodes")),
-                        log=ctx.log)
+                        log=ctx.log, cancel_check=ctx.check_cancel)
     s3sync.upload([os.path.join(out, f) for f in ("report.json", "report.md", "episodes.csv")], pid,
                   f"eval/{p['eval_id']}", ctx.log)
     return dict(mode="stress", dir=f"eval/{p['eval_id']}", overall_score=rep["overall_score"],
