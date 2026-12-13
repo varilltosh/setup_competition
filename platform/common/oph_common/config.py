@@ -21,6 +21,7 @@ EVAL_WORKERS = _int("EVAL_WORKERS", 0)          # 0 = all CPU cores
 TRAIN_GPU = os.environ.get("TRAIN_GPU_DEVICE", "0")
 JOB_TIMEOUT_TRAIN_H = _int("JOB_TIMEOUT_TRAIN_H", 72)
 AUTO_RESUME = os.environ.get("AUTO_RESUME", "1") == "1"
+GPU_TARGET_PERCENT = _int("GPU_TARGET_PERCENT", 70)   # "fill the GPU" mode of a training job: total VRAM in use after sizing
 
 QUEUES = ("extract", "extract_gvhmr", "train", "eval")
 # job kind -> queue

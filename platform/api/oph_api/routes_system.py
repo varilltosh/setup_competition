@@ -80,6 +80,19 @@ def system():
     return out
 
 
+def fill_plan(g, cal, pct):
+    """"Fill the GPU" sizing for mjlab: the num_envs that brings the card's memory in use to pct % of its total.
+    Memory already used by other processes (desktop, GVHMR, ...) counts, so the job's budget is the rest up to pct %.
+    g = /gpu answer, cal = mjlab calibration (VRAM = a + b * num_envs). Returns None if nothing fits."""
+    gp = g["gpu"]["gpus"][0]                  # the train worker watches GPU 0 as well (VramWatchdog)
+    budget = pct / 100.0 * gp["memory_total_gb"] - gp["memory_used_gb"]
+    v = cal["vram_gb"]
+    if budget <= v["a"] or v["b"] <= 0:
+        return None
+    n = int((budget - v["a"]) / v["b"]) // 64 * 64
+    return dict(num_envs=n, budget_gb=budget, total_gb=gp["memory_total_gb"], pct=pct) if n >= 64 else None
+
+
 @router.get("/presets")
 def presets():
     return PRESETS
@@ -162,7 +175,15 @@ def post_estimate(body: dict):
     g = gpu()
     if g["gpu"]["available"]:
         free = max(x["memory_free_gb"] for x in g["gpu"]["gpus"])
-    e = estimate(backend, body.get("config", {}), cal, body.get("config", {}).get("vram_budget_gb"), free)
+    cfg = dict(body.get("config", {}))
+    plan = None
+    if backend == "mjlab" and cfg.get("fill_gpu") and cal and g["gpu"]["available"]:
+        plan = fill_plan(g, cal, config.GPU_TARGET_PERCENT)
+        if plan:
+            cfg.update(num_envs=plan["num_envs"], vram_budget_gb=plan["budget_gb"])
+    e = estimate(backend, cfg, cal, cfg.get("vram_budget_gb"), free)
+    if backend == "mjlab" and cfg.get("fill_gpu"):
+        e["fill"] = plan or dict(pct=config.GPU_TARGET_PERCENT)     # no plan = no calibration yet / nothing fits
     ram_lim = body.get("config", {}).get("max_ram_gb")
     if e.get("available") and ram_lim:
         e["over_ram"] = e["ram_gb"] > ram_lim

@@ -27,7 +27,8 @@ export default function TrainStep({ pid, st, reload }: StepProps) {
 
   useEffect(() => { api("presets").then(setPresets).catch(setErr); }, []);
   useEffect(() => { if (gpu) setBackend(hasGpu ? "mjlab" : "sb3"); }, [gpu?.online, hasGpu]);  // eslint-disable-line
-  useEffect(() => { if (presets) setCfg(clone(presets[preset][backend])); }, [presets, preset, backend]);
+  // fill_gpu: size num_envs on the server so the GPU memory reaches GPU_TARGET_PERCENT (off for the tiny quick test)
+  useEffect(() => { if (presets) setCfg({ ...clone(presets[preset][backend]), ...(backend === "mjlab" && preset !== "quick" ? { fill_gpu: true } : {}) }); }, [presets, preset, backend]);
   useEffect(() => {
     if (!motion && motions.length) {
       const pref = motions.find((m: any) => m.path === "motions/motion_corrected.npz") || motions.find((m: any) => m.path === "motions/motion_raw.npz") || motions[0];
@@ -84,7 +85,15 @@ export default function TrainStep({ pid, st, reload }: StepProps) {
           <div className="rounded-md bg-slate-50 p-3">
             <div className="mb-2 font-medium">Resources</div>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              {backend === "mjlab" && <Num label={`VRAM budget [GB]${hasGpu ? ` (free ${vramFree.toFixed(1)})` : ""}`} value={cfg.vram_budget_gb} step={0.5} min={0}
+              {backend === "mjlab" && (
+                <div className="col-span-2 md:col-span-4">
+                  <Toggle label={`Fill the GPU (size num_envs so ${est?.fill?.pct ?? 70} % of the GPU memory is in use)`} checked={!!cfg.fill_gpu} onChange={(v) => set("fill_gpu", v)} />
+                  {cfg.fill_gpu && est?.fill?.num_envs && <p className="text-xs text-slate-600">
+                    → num_envs = <b>{est.fill.num_envs}</b>, VRAM budget {est.fill.budget_gb.toFixed(1)} GB of {est.fill.total_gb.toFixed(1)} GB (chosen when you press Start, from the memory free at that moment)</p>}
+                  {cfg.fill_gpu && est && !est.fill?.num_envs && <p className="text-xs text-rose-700">
+                    {est.available === false ? "Run 'Calibrate estimator' once so the GPU can be filled to the target." : "No room: GPU memory is already above the target or too little is left."}</p>}
+                </div>)}
+              {backend === "mjlab" && !cfg.fill_gpu && <Num label={`VRAM budget [GB]${hasGpu ? ` (free ${vramFree.toFixed(1)})` : ""}`} value={cfg.vram_budget_gb} step={0.5} min={0}
                 onChange={(v) => set("vram_budget_gb", isFinite(v) && v > 0 ? v : undefined)} hint="enforced: the job stops if it exceeds the budget" />}
               <Num label="RAM limit [GB] (warning only)" value={cfg.max_ram_gb} step={1} min={0} onChange={(v) => set("max_ram_gb", isFinite(v) && v > 0 ? v : undefined)} />
             </div>
@@ -96,7 +105,7 @@ export default function TrainStep({ pid, st, reload }: StepProps) {
             {calJob && <div className="mt-2"><JobPanel jobId={calJob.id} title="Calibration" onDone={reload} showLog={false} /></div>}
           </div>
           {err != null && <ErrorBox error={err} onClose={() => setErr(null)} />}
-          <button className="btn-primary" disabled={!motion || (backend === "mjlab" && !hasGpu) || (est?.over_budget && !!cfg.vram_budget_gb)} onClick={start}>Start training</button>
+          <button className="btn-primary" disabled={!motion || (backend === "mjlab" && !hasGpu) || (!cfg.fill_gpu && est?.over_budget && !!cfg.vram_budget_gb) || (!!cfg.fill_gpu && backend === "mjlab" && !est?.fill?.num_envs)} onClick={start}>Start training</button>
         </div>
         <div className="space-y-3">
           <div className="card">

@@ -147,3 +147,16 @@ def test_gvhmr_backend_needs_its_worker(client):
     assert client.post(f"/api/projects/{pid}/extract", json={"backend": "nope"}).status_code == 400
     b = client.get("/api/options").json()["backends"]
     assert b["gvhmr_gmr"]["available"] is False
+
+
+def test_fill_gpu_plan():
+    """'Fill the GPU': num_envs so that total VRAM in use (others included) reaches pct % of the card."""
+    from oph_api.routes_system import fill_plan
+    cal = dict(vram_gb=dict(a=1.0, b=0.001))
+    g = dict(gpu=dict(available=True, gpus=[dict(memory_total_gb=8.0, memory_used_gb=0.4, memory_free_gb=7.6)]))
+    p = fill_plan(g, cal, 70)
+    assert abs(p["budget_gb"] - 5.2) < 1e-9                       # 70 % of 8 GB = 5.6 GB, 0.4 GB used by others
+    assert p["num_envs"] == 4160 and p["num_envs"] % 64 == 0
+    assert 0.4 + 1.0 + 0.001 * p["num_envs"] <= 5.6               # predicted total stays within the target
+    g["gpu"]["gpus"][0]["memory_used_gb"] = 5.7                   # already above the target -> no plan
+    assert fill_plan(g, cal, 70) is None
